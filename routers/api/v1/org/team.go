@@ -6,20 +6,16 @@ package org
 
 import (
 	"errors"
-	"maps"
 	"net/http"
 
 	activities_model "gitea.dev/models/activities"
 	"gitea.dev/models/organization"
-	"gitea.dev/models/perm"
 	access_model "gitea.dev/models/perm/access"
 	repo_model "gitea.dev/models/repo"
-	unit_model "gitea.dev/models/unit"
 	user_model "gitea.dev/models/user"
 	"gitea.dev/modules/log"
 	"gitea.dev/modules/setting"
 	api "gitea.dev/modules/structs"
-	"gitea.dev/modules/util"
 	"gitea.dev/modules/web"
 	"gitea.dev/routers/api/v1/user"
 	"gitea.dev/routers/api/v1/utils"
@@ -153,39 +149,6 @@ func GetTeam(ctx *context.APIContext) {
 	ctx.JSON(http.StatusOK, apiTeam)
 }
 
-// assignTeamPermissionUnits sets authorize + team_unit rows.
-func assignTeamPermissionUnits(team *organization.Team, permission string, units []string, unitsMap map[string]string) (changed bool, _ error) {
-	if len(units) > 0 && len(unitsMap) > 0 {
-		return false, util.NewInvalidArgumentErrorf("only one of units or units_map can be set")
-	}
-	if len(units) > 0 {
-		unitsMap = map[string]string{}
-		for _, unit := range units {
-			unitsMap[unit] = permission
-		}
-	}
-
-	oldAccessMode := team.AccessMode
-	oldUnitPerms := team.GetUnitsMap()
-	if len(unitsMap) > 0 {
-		team.AccessMode = perm.AccessModeNone
-		team.Units = make([]*organization.TeamUnit, 0, len(unitsMap))
-		for unitKey, p := range unitsMap {
-			unitType, unitPerm := unit_model.TypeFromKey(unitKey), perm.ParseAccessMode(p)
-			team.Units = append(team.Units, &organization.TeamUnit{OrgID: team.OrgID, Type: unitType, AccessMode: unitPerm})
-		}
-	} else {
-		requested := perm.ParseAccessMode(permission, perm.AccessModeNone, perm.AccessModeRead, perm.AccessModeWrite, perm.AccessModeAdmin)
-		if requested == perm.AccessModeNone {
-			return false, util.NewInvalidArgumentErrorf("no permission specified")
-		}
-		team.AccessMode, team.Units = requested, nil
-	}
-
-	changed = oldAccessMode != team.AccessMode || !maps.Equal(oldUnitPerms, team.GetUnitsMap())
-	return changed, nil
-}
-
 // CreateTeam api for create a team
 func CreateTeam(ctx *context.APIContext) {
 	// swagger:operation POST /orgs/{org}/teams organization orgCreateTeam
@@ -223,7 +186,7 @@ func CreateTeam(ctx *context.APIContext) {
 		CanCreateOrgRepo:        form.CanCreateOrgRepo,
 		Visibility:              visibility,
 	}
-	_, err := assignTeamPermissionUnits(team, string(form.Permission), form.Units, form.UnitsMap)
+	_, err := org_service.AssignTeamPermissionUnits(team, string(form.Permission), form.Units, form.UnitsMap)
 	if err != nil {
 		ctx.APIErrorAuto(err)
 		return
@@ -299,7 +262,7 @@ func EditTeam(ctx *context.APIContext) {
 	hasPermFields := form.Permission != "" || len(form.Units) > 0 || len(form.UnitsMap) > 0
 	if !team.IsOwnerTeam() && hasPermFields {
 		var err error
-		isAuthChanged, err = assignTeamPermissionUnits(team, string(form.Permission), form.Units, form.UnitsMap)
+		isAuthChanged, err = org_service.AssignTeamPermissionUnits(team, string(form.Permission), form.Units, form.UnitsMap)
 		if err != nil {
 			ctx.APIErrorAuto(err)
 			return

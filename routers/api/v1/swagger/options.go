@@ -114,6 +114,8 @@ type swaggerParameterBodies struct {
 	CreateTeamOption api.CreateTeamOption
 	// in:body
 	EditTeamOption api.EditTeamOption
+	// in:body
+	UpdateRepoTeamOption api.UpdateRepoTeamOption
 
 	// in:body
 	AddTimeOption api.AddTimeOption

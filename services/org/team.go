@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"strings"
 
 	audit_model "gitea.dev/models/audit"
@@ -14,8 +15,10 @@ import (
 	git_model "gitea.dev/models/git"
 	issues_model "gitea.dev/models/issues"
 	"gitea.dev/models/organization"
+	"gitea.dev/models/perm"
 	access_model "gitea.dev/models/perm/access"
 	repo_model "gitea.dev/models/repo"
+	unit_model "gitea.dev/models/unit"
 	user_model "gitea.dev/models/user"
 	"gitea.dev/modules/graceful"
 	"gitea.dev/modules/log"
@@ -98,6 +101,42 @@ func NewTeam(ctx context.Context, t *organization.Team) (err error) {
 	recordTeamAudit(ctx, audit_model.OrganizationTeamAdd, t, "team", t.Name)
 
 	return nil
+}
+
+// AssignTeamPermissionUnits sets the team's authorize and unit permissions from
+// the given input, reporting whether they changed. It is the shared validation
+// for every entry point that grants a team access: permission is a single level
+// for all units, units_map grants per-unit levels.
+func AssignTeamPermissionUnits(t *organization.Team, permission string, units []string, unitsMap map[string]string) (changed bool, _ error) {
+	if len(units) > 0 && len(unitsMap) > 0 {
+		return false, util.NewInvalidArgumentErrorf("only one of units or units_map can be set")
+	}
+	if len(units) > 0 {
+		unitsMap = map[string]string{}
+		for _, unit := range units {
+			unitsMap[unit] = permission
+		}
+	}
+
+	oldAccessMode := t.AccessMode
+	oldUnitPerms := t.GetUnitsMap()
+	if len(unitsMap) > 0 {
+		t.AccessMode = perm.AccessModeNone
+		t.Units = make([]*organization.TeamUnit, 0, len(unitsMap))
+		for unitKey, p := range unitsMap {
+			unitType, unitPerm := unit_model.TypeFromKey(unitKey), perm.ParseAccessMode(p)
+			t.Units = append(t.Units, &organization.TeamUnit{OrgID: t.OrgID, Type: unitType, AccessMode: unitPerm})
+		}
+	} else {
+		requested := perm.ParseAccessMode(permission, perm.AccessModeNone, perm.AccessModeRead, perm.AccessModeWrite, perm.AccessModeAdmin)
+		if requested == perm.AccessModeNone {
+			return false, util.NewInvalidArgumentErrorf("no permission specified")
+		}
+		t.AccessMode, t.Units = requested, nil
+	}
+
+	changed = oldAccessMode != t.AccessMode || !maps.Equal(oldUnitPerms, t.GetUnitsMap())
+	return changed, nil
 }
 
 // UpdateTeam updates information of team.

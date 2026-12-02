@@ -11288,6 +11288,62 @@
         "type": "object",
         "x-go-package": "gitea.dev/modules/structs"
       },
+      "UpdateRepoTeamOption": {
+        "description": "UpdateRepoTeamOption options when updating a team's permission on a repository",
+        "properties": {
+          "permission": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RepoWritePermission"
+              }
+            ],
+            "description": "All units have this permission (read/write/admin)"
+          },
+          "units": {
+            "deprecated": true,
+            "description": "Deprecated: This variable should be replaced by UnitsMap and will be dropped in later versions.",
+            "example": [
+              "repo.actions",
+              "repo.packages",
+              "repo.code",
+              "repo.issues",
+              "repo.ext_issues",
+              "repo.wiki",
+              "repo.pulls",
+              "repo.releases",
+              "repo.projects",
+              "repo.ext_wiki"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "x-deprecated": true,
+            "x-go-name": "Units"
+          },
+          "units_map": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "example": {
+              "repo.actions": "read",
+              "repo.code": "write",
+              "repo.ext_issues": "none",
+              "repo.ext_wiki": "none",
+              "repo.issues": "write",
+              "repo.packages": "read",
+              "repo.projects": "none",
+              "repo.pulls": "write",
+              "repo.releases": "none",
+              "repo.wiki": "read"
+            },
+            "type": "object",
+            "x-go-name": "UnitsMap"
+          }
+        },
+        "type": "object",
+        "x-go-package": "gitea.dev/modules/structs"
+      },
       "UpdateUserAvatarOption": {
         "description": "UpdateUserAvatarUserOption options when updating the user avatar",
         "properties": {
@@ -33136,6 +33192,60 @@
           }
         },
         "summary": "Check if a team is assigned to a repository",
+        "tags": [
+          "repository"
+        ]
+      },
+      "patch": {
+        "operationId": "repoUpdateTeam",
+        "parameters": [
+          {
+            "description": "owner of the repo",
+            "in": "path",
+            "name": "owner",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "name of the repo",
+            "in": "path",
+            "name": "repo",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "team name",
+            "in": "path",
+            "name": "team",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRepoTeamOption"
+              }
+            }
+          },
+          "x-originalParamName": "body"
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Team"
+          },
+          "default": {
+            "$ref": "#/components/responses/error"
+          }
+        },
+        "summary": "Update the permission of a team assigned to a repository",
         "tags": [
           "repository"
         ]

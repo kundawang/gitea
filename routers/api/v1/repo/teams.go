@@ -7,10 +7,16 @@ import (
 	"fmt"
 	"net/http"
 
+	audit_model "gitea.dev/models/audit"
 	"gitea.dev/models/organization"
+	"gitea.dev/models/perm"
 	access_model "gitea.dev/models/perm/access"
+	api "gitea.dev/modules/structs"
+	"gitea.dev/modules/web"
+	"gitea.dev/services/audit"
 	"gitea.dev/services/context"
 	"gitea.dev/services/convert"
+	org_service "gitea.dev/services/org"
 	repo_service "gitea.dev/services/repository"
 )
 
@@ -142,6 +148,88 @@ func AddTeam(ctx *context.APIContext) {
 	changeRepoTeam(ctx, true)
 }
 
+// UpdateTeam update the permission of a team assigned to a repository
+func UpdateTeam(ctx *context.APIContext) {
+	// swagger:operation PATCH /repos/{owner}/{repo}/teams/{team} repository repoUpdateTeam
+	// ---
+	// summary: Update the permission of a team assigned to a repository
+	// consumes:
+	// - application/json
+	// produces:
+	// - application/json
+	// parameters:
+	// - name: owner
+	//   in: path
+	//   description: owner of the repo
+	//   type: string
+	//   required: true
+	// - name: repo
+	//   in: path
+	//   description: name of the repo
+	//   type: string
+	//   required: true
+	// - name: team
+	//   in: path
+	//   description: team name
+	//   type: string
+	//   required: true
+	// - name: body
+	//   in: body
+	//   schema:
+	//     "$ref": "#/definitions/UpdateRepoTeamOption"
+	// responses:
+	//   "200":
+	//     "$ref": "#/responses/Team"
+	//   default:
+	//     "$ref": "#/responses/error"
+
+	if !canChangeOrgRepoTeam(ctx) {
+		return
+	}
+
+	team := getTeamByParam(ctx)
+	if team == nil {
+		return
+	}
+	if team.IsOwnerTeam() {
+		ctx.APIError(http.StatusUnprocessableEntity, "the owner team's permission cannot be changed")
+		return
+	}
+	if !repo_service.HasRepository(ctx, team, ctx.Repo.Repository.ID) {
+		ctx.APIErrorNotFound()
+		return
+	}
+	if err := team.LoadUnits(ctx); err != nil {
+		ctx.APIErrorInternal(err)
+		return
+	}
+
+	form := web.GetForm[*api.UpdateRepoTeamOption](ctx)
+	changed, err := org_service.AssignTeamPermissionUnits(team, string(form.Permission), form.Units, form.UnitsMap)
+	if err != nil {
+		ctx.APIErrorAuto(err)
+		return
+	}
+	if changed {
+		if err := org_service.UpdateTeam(ctx, team, true, false); err != nil {
+			ctx.APIErrorAuto(err)
+			return
+		}
+		accessMode := team.AccessMode.ToString()
+		if team.AccessMode == perm.AccessModeNone {
+			accessMode = "custom" // per-unit levels, no single access mode
+		}
+		audit.Record(ctx, audit_model.RepositoryCollaboratorTeamAccess, ctx.Repo.Repository, "team", team.Name, "access_mode", accessMode)
+	}
+
+	apiTeam, err := convert.ToTeam(ctx, team)
+	if err != nil {
+		ctx.APIErrorInternal(err)
+		return
+	}
+	ctx.JSON(http.StatusOK, apiTeam)
+}
+
 // DeleteTeam delete a team from a repository
 func DeleteTeam(ctx *context.APIContext) {
 	// swagger:operation DELETE /repos/{owner}/{repo}/teams/{team} repository repoDeleteTeam
@@ -181,6 +269,10 @@ func changeRepoTeam(ctx *context.APIContext, add bool) {
 
 	team := getTeamByParam(ctx)
 	if team == nil {
+		return
+	}
+	if team.IsOwnerTeam() {
+		ctx.APIError(http.StatusUnprocessableEntity, "the owner team cannot be added to or removed from a repository")
 		return
 	}
 
