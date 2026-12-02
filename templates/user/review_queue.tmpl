@@ -1,0 +1,113 @@
+{{template "base/head" .}}
+<div role="main" aria-label="{{.Title}}" class="page-content review-queue">
+	<div class="ui container">
+		{{template "base/alert" .}}
+		<div class="tw-mb-4">
+			<h1 class="tw-flex tw-items-center tw-gap-2 tw-text-2xl tw-font-semibold tw-m-0">
+				{{svg "octicon-inbox" 24}}
+				{{ctx.Locale.Tr "review_queue.title"}}
+			</h1>
+			<p class="tw-text-text-light tw-mt-1">{{ctx.Locale.Tr "review_queue.subtitle"}}</p>
+		</div>
+
+		<div class="ui secondary pointing menu review-queue-tabs tw-mb-4 tw-flex-wrap">
+			<a class="item{{if eq .ActiveCategory ""}} active{{end}}" href="{{AppSubUrl}}/review-queue">
+				{{ctx.Locale.Tr "review_queue.tab.all"}}
+				<div class="ui label tw-ml-2">{{.AllCount}}</div>
+			</a>
+			<a class="item{{if eq .ActiveCategory "pending_first_review"}} active{{end}}" href="{{QueryBuild (print (AppSubUrl) "/review-queue") "category" "pending_first_review"}}">
+				{{svg "octicon-eye" 16}}
+				{{ctx.Locale.Tr "review_queue.category.pending_first_review"}}
+				<div class="ui label tw-ml-2">{{index .CategoryCounts "pending_first_review"}}</div>
+			</a>
+			<a class="item{{if eq .ActiveCategory "needs_re_review"}} active{{end}}" href="{{QueryBuild (print (AppSubUrl) "/review-queue") "category" "needs_re_review"}}">
+				{{svg "octicon-sync" 16}}
+				{{ctx.Locale.Tr "review_queue.category.needs_re_review"}}
+				<div class="ui label tw-ml-2">{{index .CategoryCounts "needs_re_review"}}</div>
+			</a>
+			<a class="item{{if eq .ActiveCategory "waiting_author"}} active{{end}}" href="{{QueryBuild (print (AppSubUrl) "/review-queue") "category" "waiting_author"}}">
+				{{svg "octicon-comment-discussion" 16}}
+				{{ctx.Locale.Tr "review_queue.category.waiting_author"}}
+				<div class="ui label tw-ml-2">{{index .CategoryCounts "waiting_author"}}</div>
+			</a>
+			<a class="item{{if eq .ActiveCategory "approved"}} active{{end}}" href="{{QueryBuild (print (AppSubUrl) "/review-queue") "category" "approved"}}">
+				{{svg "octicon-check-circle" 16}}
+				{{ctx.Locale.Tr "review_queue.category.approved"}}
+				<div class="ui label tw-ml-2">{{index .CategoryCounts "approved"}}</div>
+			</a>
+		</div>
+
+		{{if .ReviewQueue.Entries}}
+			<div class="ui segment tw-p-0">
+				<table class="ui table tw-m-0">
+					<thead>
+						<tr>
+							<th>{{ctx.Locale.Tr "review_queue.column.pull_request"}}</th>
+							<th class="tw-w-1/6">{{ctx.Locale.Tr "review_queue.column.repository"}}</th>
+							<th class="tw-w-1/6">{{ctx.Locale.Tr "review_queue.column.category"}}</th>
+							<th class="tw-w-28">{{ctx.Locale.Tr "review_queue.column.head"}}</th>
+							<th class="tw-w-32 right aligned">{{ctx.Locale.Tr "review_queue.column.waiting_since"}}</th>
+						</tr>
+					</thead>
+					<tbody>
+						{{range .ReviewQueue.Entries}}
+							<tr>
+								<td>
+									<a class="tw-font-semibold tw-break-anywhere" href="{{.Issue.Link}}">
+										{{svg "octicon-git-pull-request" 16 "tw-mr-1"}}{{.Issue.Title}}
+									</a>
+									<div class="tw-text-small tw-text-text-light tw-mt-1">
+										<a href="{{.Issue.Link}}">#{{.Pull.Index}}</a>
+										{{if .LatestReview}}
+											· {{ctx.Locale.Tr "review_queue.latest_review"}}:
+											{{template "user/review_queue_review_state" .LatestReview.Type}}
+										{{end}}
+									</div>
+								</td>
+								<td>
+									<a class="tw-text-small" href="{{.Issue.Repo.Link}}">{{.Issue.Repo.FullName}}</a>
+								</td>
+								<td>{{template "user/review_queue_category_badge" .}}</td>
+								<td>
+									<code class="tw-text-small">{{ShortSha .HeadCommitID}}</code>
+								</td>
+								<td class="right aligned tw-text-small tw-text-text-light">
+									{{DateUtils.TimeSince .StateSinceUnix}}
+								</td>
+							</tr>
+						{{end}}
+					</tbody>
+				</table>
+			</div>
+			{{template "base/paginate" .}}
+		{{else}}
+			<div class="ui placeholder segment">
+				<div class="ui icon header">
+					{{svg "octicon-inbox" 48 "tw-text-text-light"}}
+					<div class="tw-mt-2">{{if .ActiveCategory}}{{ctx.Locale.Tr "review_queue.empty_category"}}{{else}}{{ctx.Locale.Tr "review_queue.empty"}}{{end}}</div>
+				</div>
+			</div>
+		{{end}}
+	</div>
+</div>
+
+{{define "user/review_queue_category_badge"}}
+	{{if eq .Category "pending_first_review"}}
+		<span class="ui blue label">{{svg "octicon-eye" 14 "tw-mr-1"}}{{ctx.Locale.Tr "review_queue.category.pending_first_review"}}</span>
+	{{else if eq .Category "needs_re_review"}}
+		<span class="ui yellow label">{{svg "octicon-sync" 14 "tw-mr-1"}}{{ctx.Locale.Tr "review_queue.category.needs_re_review"}}</span>
+	{{else if eq .Category "waiting_author"}}
+		<span class="ui orange label">{{svg "octicon-comment-discussion" 14 "tw-mr-1"}}{{ctx.Locale.Tr "review_queue.category.waiting_author"}}</span>
+	{{else if eq .Category "approved"}}
+		<span class="ui green label">{{svg "octicon-check-circle" 14 "tw-mr-1"}}{{ctx.Locale.Tr "review_queue.category.approved"}}</span>
+	{{end}}
+{{end}}
+
+{{define "user/review_queue_review_state"}}
+	{{if eq . 1}}{{ctx.Locale.Tr "review_queue.review.approved"}}
+	{{else if eq . 3}}{{ctx.Locale.Tr "review_queue.review.changes_requested"}}
+	{{else if eq . 2}}{{ctx.Locale.Tr "review_queue.review.comment"}}
+	{{end}}
+{{end}}
+
+{{template "base/footer" .}}

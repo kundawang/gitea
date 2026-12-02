@@ -23524,6 +23524,56 @@
         }
       }
     },
+    "/user/review_queue": {
+      "get": {
+        "description": "Returns the open pull requests related to the authenticated user through review requests\n(personal or via teams, deduplicated per pull request) or through their own reviews.\nEach pull request is classified from the user's latest effective review and the current\nhead commit into `pending_first_review`, `needs_re_review`, `waiting_author` or `approved`.\nOnly repositories the user can currently read and that are not archived are returned;\npull requests in repositories the user lost access to are omitted entirely.\n",
+        "produces": [
+          "application/json"
+        ],
+        "tags": [
+          "user"
+        ],
+        "summary": "List the authenticated user's review work queue",
+        "operationId": "userGetReviewQueue",
+        "parameters": [
+          {
+            "enum": [
+              "pending_first_review",
+              "needs_re_review",
+              "waiting_author",
+              "approved"
+            ],
+            "type": "string",
+            "description": "Only return entries of this category",
+            "name": "category",
+            "in": "query"
+          },
+          {
+            "type": "integer",
+            "description": "page number of results to return (1-based)",
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "type": "integer",
+            "description": "page size of results",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/responses/ReviewQueueEntryList"
+          },
+          "400": {
+            "$ref": "#/responses/error"
+          },
+          "500": {
+            "$ref": "#/responses/error"
+          }
+        }
+      }
+    },
     "/user/settings": {
       "get": {
         "produces": [
@@ -33427,6 +33477,63 @@
       },
       "x-go-package": "gitea.dev/modules/structs"
     },
+    "ReviewQueueEntry": {
+      "description": "ReviewQueueEntry represents one deduplicated open pull request in the\nauthenticated user's cross-repository review work queue.",
+      "type": "object",
+      "properties": {
+        "category": {
+          "description": "Category is the queue bucket of the pull request:\npending_first_review (awaiting the first review), needs_re_review (new commits\nafter the latest review), waiting_author (changes requested or feedback on the\ncurrent head), or approved (latest review approves the current head).",
+          "type": "string",
+          "x-go-name": "Category"
+        },
+        "head_commit_id": {
+          "description": "HeadCommitID is the current head commit SHA of the pull request.",
+          "type": "string",
+          "x-go-name": "HeadCommitID"
+        },
+        "html_url": {
+          "description": "HTMLURL is the web URL of the pull request.",
+          "type": "string",
+          "x-go-name": "HTMLURL"
+        },
+        "latest_review": {
+          "$ref": "#/definitions/PullReview"
+        },
+        "number": {
+          "description": "Number is the pull request number within its repository.",
+          "type": "integer",
+          "format": "int64",
+          "x-go-name": "Number"
+        },
+        "pull_request_id": {
+          "description": "PullRequestID is the internal ID of the pull request.",
+          "type": "integer",
+          "format": "int64",
+          "x-go-name": "PullRequestID"
+        },
+        "repository": {
+          "$ref": "#/definitions/Repository"
+        },
+        "requested_at": {
+          "description": "RequestedAt is when the latest matching review request was created.",
+          "type": "string",
+          "format": "date-time",
+          "x-go-name": "RequestedAt"
+        },
+        "state_since": {
+          "description": "StateSince is when the entry entered its current category.",
+          "type": "string",
+          "format": "date-time",
+          "x-go-name": "StateSince"
+        },
+        "title": {
+          "description": "Title is the pull request title. Only returned for repositories the user can access.",
+          "type": "string",
+          "x-go-name": "Title"
+        }
+      },
+      "x-go-package": "gitea.dev/modules/structs"
+    },
     "RunDetails": {
       "description": "RunDetails returns workflow_dispatch runid and url",
       "type": "object",
@@ -35449,6 +35556,15 @@
         "type": "array",
         "items": {
           "$ref": "#/definitions/Repository"
+        }
+      }
+    },
+    "ReviewQueueEntryList": {
+      "description": "ReviewQueueEntryList",
+      "schema": {
+        "type": "array",
+        "items": {
+          "$ref": "#/definitions/ReviewQueueEntry"
         }
       }
     },

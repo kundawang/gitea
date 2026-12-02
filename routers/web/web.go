@@ -569,6 +569,7 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	}, reqSignIn)
 
 	m.Get("/pulls", reqSignIn, user.Pulls)
+	m.Get("/review-queue", reqSignIn, user.ReviewQueue)
 	m.Get("/milestones", reqSignIn, reqMilestonesDashboardPageEnabled, user.Milestones)
 
 	// ***** START: User *****

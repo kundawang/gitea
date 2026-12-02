@@ -1332,6 +1332,19 @@
         },
         "description": "RepositoryList"
       },
+      "ReviewQueueEntryList": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "items": {
+                "$ref": "#/components/schemas/ReviewQueueEntry"
+              },
+              "type": "array"
+            }
+          }
+        },
+        "description": "ReviewQueueEntryList"
+      },
       "RunDetails": {
         "content": {
           "application/json": {
@@ -10576,6 +10589,64 @@
           "owner": {
             "type": "string",
             "x-go-name": "Owner"
+          }
+        },
+        "type": "object",
+        "x-go-package": "gitea.dev/modules/structs"
+      },
+      "ReviewQueueEntry": {
+        "description": "ReviewQueueEntry represents one deduplicated open pull request in the\nauthenticated user's cross-repository review work queue.",
+        "properties": {
+          "category": {
+            "description": "Category is the queue bucket of the pull request:\npending_first_review (awaiting the first review), needs_re_review (new commits\nafter the latest review), waiting_author (changes requested or feedback on the\ncurrent head), or approved (latest review approves the current head).",
+            "type": "string",
+            "x-go-name": "Category"
+          },
+          "head_commit_id": {
+            "description": "HeadCommitID is the current head commit SHA of the pull request.",
+            "type": "string",
+            "x-go-name": "HeadCommitID"
+          },
+          "html_url": {
+            "description": "HTMLURL is the web URL of the pull request.",
+            "format": "uri",
+            "type": "string",
+            "x-go-name": "HTMLURL"
+          },
+          "latest_review": {
+            "$ref": "#/components/schemas/PullReview"
+          },
+          "number": {
+            "description": "Number is the pull request number within its repository.",
+            "format": "int64",
+            "type": "integer",
+            "x-go-name": "Number"
+          },
+          "pull_request_id": {
+            "description": "PullRequestID is the internal ID of the pull request.",
+            "format": "int64",
+            "type": "integer",
+            "x-go-name": "PullRequestID"
+          },
+          "repository": {
+            "$ref": "#/components/schemas/Repository"
+          },
+          "requested_at": {
+            "description": "RequestedAt is when the latest matching review request was created.",
+            "format": "date-time",
+            "type": "string",
+            "x-go-name": "RequestedAt"
+          },
+          "state_since": {
+            "description": "StateSince is when the entry entered its current category.",
+            "format": "date-time",
+            "type": "string",
+            "x-go-name": "StateSince"
+          },
+          "title": {
+            "description": "Title is the pull request title. Only returned for repositories the user can access.",
+            "type": "string",
+            "x-go-name": "Title"
           }
         },
         "type": "object",
@@ -37078,6 +37149,59 @@
           }
         },
         "summary": "Create a repository",
+        "tags": [
+          "user"
+        ]
+      }
+    },
+    "/user/review_queue": {
+      "get": {
+        "description": "Returns the open pull requests related to the authenticated user through review requests\n(personal or via teams, deduplicated per pull request) or through their own reviews.\nEach pull request is classified from the user's latest effective review and the current\nhead commit into `pending_first_review`, `needs_re_review`, `waiting_author` or `approved`.\nOnly repositories the user can currently read and that are not archived are returned;\npull requests in repositories the user lost access to are omitted entirely.\n",
+        "operationId": "userGetReviewQueue",
+        "parameters": [
+          {
+            "description": "Only return entries of this category",
+            "in": "query",
+            "name": "category",
+            "schema": {
+              "enum": [
+                "pending_first_review",
+                "needs_re_review",
+                "waiting_author",
+                "approved"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "page number of results to return (1-based)",
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "page size of results",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/ReviewQueueEntryList"
+          },
+          "400": {
+            "$ref": "#/components/responses/error"
+          },
+          "500": {
+            "$ref": "#/components/responses/error"
+          }
+        },
+        "summary": "List the authenticated user's review work queue",
         "tags": [
           "user"
         ]

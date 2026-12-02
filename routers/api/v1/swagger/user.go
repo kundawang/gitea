@@ -55,3 +55,10 @@ type swaggerResponseBadgeList struct {
 	// in:body
 	Body []api.Badge `json:"body"`
 }
+
+// ReviewQueueEntryList
+// swagger:response ReviewQueueEntryList
+type swaggerResponseReviewQueueEntryList struct {
+	// in:body
+	Body []api.ReviewQueueEntry `json:"body"`
+}
